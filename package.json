@@ -1,0 +1,27 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ccocks/electron-browser.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ccocks/electron-browser/issues"
+  },
+  "homepage": "https://github.com/ccocks/electron-browser#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "electron": "^39.2.3",
+    "playwright": "^1.56.1"
+  }
+}
