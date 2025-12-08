@@ -5,7 +5,18 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "build": "electron-builder --win",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "build": {
+    "appId": "com.electron.chrome-clone",
+    "productName": "Chrome Clone",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis"
+    }
   },
   "repository": {
     "type": "git",
@@ -22,6 +33,10 @@
   "devDependencies": {
     "@playwright/test": "^1.56.1",
     "electron": "^39.2.3",
+    "electron-builder": "^26.0.12",
     "playwright": "^1.56.1"
+  },
+  "dependencies": {
+    "sortablejs": "^1.15.6"
   }
 }

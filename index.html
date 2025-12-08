@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Chrome Clone</title>
     <link rel="stylesheet" href="style.css">
+    <script src="node_modules/sortablejs/Sortable.min.js"></script>
   </head>
   <body>
     <div class="container">
@@ -11,9 +12,12 @@
         <button class="add-tab">+</button>
       </div>
       <div class="address-bar">
+        <button id="back-btn">←</button>
+        <button id="forward-btn">→</button>
+        <button id="refresh-btn">⟳</button>
+        <span id="padlock">🔒</span>
         <input type="text" id="url-input" value="https://www.google.com">
       </div>
-      <div class="content"></div>
     </div>
     <script src="renderer.js"></script>
   </body>

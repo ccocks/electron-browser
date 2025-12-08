@@ -68,6 +68,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // Create the initial tab
   createNewTab();
 
+  new Sortable(tabsContainer, {
+    animation: 150,
+    filter: '.add-tab',
+    onEnd: (evt) => {
+      if (evt.pullMode === 'clone' || !tabsContainer.contains(evt.item)) {
+        // The item was dragged out of the tabs container
+        const tabId = Number(evt.item.dataset.tabId);
+        window.electron.send('detach-tab', tabId);
+        closeTab(tabId);
+      } else {
+        // The item was reordered within the tabs container
+        const itemEl = evt.item; // dragged HTMLElement
+        tabsContainer.insertBefore(itemEl, tabsContainer.querySelector('.add-tab'));
+      }
+    }
+  });
+
   const urlInput = document.getElementById('url-input');
   urlInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -84,6 +101,71 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeTab = document.querySelector('.tab.active');
     if (activeTab && Number(activeTab.dataset.tabId) === tabId) {
       urlInput.value = url;
+    }
+  });
+
+  const backBtn = document.getElementById('back-btn');
+  const forwardBtn = document.getElementById('forward-btn');
+  const refreshBtn = document.getElementById('refresh-btn');
+
+  backBtn.addEventListener('click', () => {
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab) {
+      const tabId = Number(activeTab.dataset.tabId);
+      window.electron.send('back', tabId);
+    }
+  });
+  forwardBtn.addEventListener('click', () => {
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab) {
+      const tabId = Number(activeTab.dataset.tabId);
+      window.electron.send('forward', tabId);
+    }
+  });
+  refreshBtn.addEventListener('click', () => {
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab) {
+      const tabId = Number(activeTab.dataset.tabId);
+      window.electron.send('refresh', tabId);
+    }
+  });
+
+  window.electron.receive('update-navigation-state', ({ tabId, canGoBack, canGoForward }) => {
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab && Number(activeTab.dataset.tabId) === tabId) {
+      backBtn.disabled = !canGoBack;
+      forwardBtn.disabled = !canGoForward;
+    }
+  });
+
+  window.electron.receive('new-tab', () => createNewTab());
+
+  window.electron.receive('update-security-state', ({ tabId, isSecure }) => {
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab && Number(activeTab.dataset.tabId) === tabId) {
+      const padlock = document.getElementById('padlock');
+      padlock.textContent = isSecure ? '🔒' : '🔓';
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey) {
+      const activeTab = document.querySelector('.tab.active');
+      if (activeTab) {
+        const tabId = Number(activeTab.dataset.tabId);
+        switch (e.key) {
+          case '+':
+          case '=':
+            window.electron.send('zoom-in', tabId);
+            break;
+          case '-':
+            window.electron.send('zoom-out', tabId);
+            break;
+          case '0':
+            window.electron.send('zoom-reset', tabId);
+            break;
+        }
+      }
     }
   });
 });

@@ -85,3 +85,22 @@ body, html {
   padding: 5px 15px;
   font-size: 14px;
 }
+
+#back-btn, #forward-btn, #refresh-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 5px 10px;
+}
+
+#back-btn:disabled, #forward-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#padlock {
+  font-size: 16px;
+  padding: 5px;
+  margin: 0 5px;
+}
