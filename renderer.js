@@ -97,13 +97,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  window.electron.receive('update-url', ({ tabId, url }) => {
-    const activeTab = document.querySelector('.tab.active');
-    if (activeTab && Number(activeTab.dataset.tabId) === tabId) {
-      urlInput.value = url;
-    }
-  });
-
   const backBtn = document.getElementById('back-btn');
   const forwardBtn = document.getElementById('forward-btn');
   const refreshBtn = document.getElementById('refresh-btn');
@@ -140,6 +133,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.electron.receive('new-tab', () => createNewTab());
 
+  window.electron.receive('update-tab-title', ({ tabId, title }) => {
+    const tab = document.querySelector(`.tab[data-tab-id="${tabId}"]`);
+    if (tab) {
+      tab.querySelector('span').textContent = title;
+    }
+  });
+
   window.electron.receive('update-security-state', ({ tabId, isSecure }) => {
     const activeTab = document.querySelector('.tab.active');
     if (activeTab && Number(activeTab.dataset.tabId) === tabId) {
@@ -147,6 +147,63 @@ document.addEventListener('DOMContentLoaded', () => {
       padlock.textContent = isSecure ? '🔒' : '🔓';
     }
   });
+
+  const padlock = document.getElementById('padlock');
+  padlock.addEventListener('click', () => {
+    const url = urlInput.value;
+    window.electron.send('open-site-settings', url);
+  });
+
+  const starBtn = document.getElementById('star-btn');
+  const bookmarksBar = document.getElementById('bookmarks-bar');
+  let bookmarks = [];
+
+  async function renderBookmarks() {
+    bookmarks = await window.electron.invoke('get-bookmarks');
+    bookmarksBar.innerHTML = '';
+    for (const bookmark of bookmarks) {
+      const bookmarkEl = document.createElement('div');
+      bookmarkEl.className = 'bookmark';
+      bookmarkEl.textContent = bookmark.title;
+      bookmarkEl.addEventListener('click', () => {
+        const activeTab = document.querySelector('.tab.active');
+        if (activeTab) {
+          const tabId = Number(activeTab.dataset.tabId);
+          window.electron.send('navigate', { tabId, url: bookmark.url });
+        }
+      });
+      bookmarksBar.appendChild(bookmarkEl);
+    }
+  }
+
+  starBtn.addEventListener('click', () => {
+    const url = urlInput.value;
+    const isBookmarked = bookmarks.some(b => b.url === url);
+    if (isBookmarked) {
+      window.electron.send('remove-bookmark', url);
+    } else {
+      const activeTab = document.querySelector('.tab.active');
+      if (activeTab) {
+        const tabId = Number(activeTab.dataset.tabId);
+        window.electron.send('add-bookmark', tabId);
+      }
+    }
+  });
+
+  window.electron.receive('bookmarks-updated', () => {
+    renderBookmarks();
+  });
+
+  window.electron.receive('update-url', ({ tabId, url }) => {
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab && Number(activeTab.dataset.tabId) === tabId) {
+      urlInput.value = url;
+      const isBookmarked = bookmarks.some(b => b.url === url);
+      starBtn.textContent = isBookmarked ? '★' : '☆';
+    }
+  });
+
+  renderBookmarks();
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey) {

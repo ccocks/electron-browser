@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Site Settings</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div id="site-info"></div>
+    <button id="clear-cookies-btn">Clear Cookies</button>
+    <script>
+      const urlParams = new URLSearchParams(window.location.search);
+      const url = urlParams.get('url');
+      document.getElementById('site-info').textContent = url;
+      document.getElementById('clear-cookies-btn').addEventListener('click', () => {
+        window.electron.send('clear-cookies', url);
+        window.close();
+      });
+    </script>
+  </body>
+</html>

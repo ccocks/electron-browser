@@ -104,3 +104,28 @@ body, html {
   padding: 5px;
   margin: 0 5px;
 }
+
+#star-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 5px 10px;
+}
+
+#bookmarks-bar {
+  display: flex;
+  align-items: center;
+  background-color: #f0f0f0;
+  padding: 5px 10px;
+  border-bottom: 1px solid #ccc;
+}
+
+.bookmark {
+  padding: 5px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  background-color: #fff;
+  margin-right: 5px;
+  cursor: pointer;
+}

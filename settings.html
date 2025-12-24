@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Settings</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <h1>Settings</h1>
+    <label for="search-engine">Default Search Engine:</label>
+    <select id="search-engine">
+      <option value="https://www.google.com/search?q=">Google</option>
+      <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+      <option value="https://www.bing.com/search?q=">Bing</option>
+    </select>
+    <script>
+      const searchEngineSelect = document.getElementById('search-engine');
+      window.electron.invoke('get-search-engine').then(searchEngine => {
+        searchEngineSelect.value = searchEngine;
+      });
+      searchEngineSelect.addEventListener('change', () => {
+        window.electron.send('set-search-engine', searchEngineSelect.value);
+      });
+    </script>
+  </body>
+</html>

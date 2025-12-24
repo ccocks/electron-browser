@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>History</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <h1>History</h1>
+    <div id="history-list"></div>
+    <script>
+      window.electron.invoke('get-history').then(history => {
+        const historyList = document.getElementById('history-list');
+        for (const item of history) {
+          const historyItem = document.createElement('div');
+          historyItem.innerHTML = `<a href="${item.url}">${item.title}</a> - ${new Date(item.date).toLocaleString()}`;
+          historyList.appendChild(historyItem);
+        }
+      });
+    </script>
+  </body>
+</html>

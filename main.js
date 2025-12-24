@@ -1,22 +1,32 @@
-const { app, BrowserWindow, ipcMain, BrowserView, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, BrowserView, Menu, session } = require('electron');
 const path = require('path');
+const { getBookmarks, saveBookmarks } = require('./bookmarks');
+const { getHistory, saveHistory } = require('./history');
 
 let windows = [];
 const views = {};
 const BROWSER_VIEW_Y_OFFSET = 80;
 
-function createWindow (viewToAttach) {
+function createWindow (options) {
+  let viewToAttach = options && options.viewToAttach;
+  let isPrivate = options && options.private;
+
+  const ses = isPrivate ? session.fromPartition(`persist:private${Date.now()}`) : session.defaultSession;
+
   let win = new BrowserWindow({
     width: 1200,
     height: 800,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      preload: path.join(__dirname, 'preload.js')
+      preload: path.join(__dirname, 'preload.js'),
+      session: ses
     }
   });
 
   win.loadFile('index.html');
+
+  win.isPrivate = isPrivate;
 
   windows.push(win);
 
@@ -65,6 +75,48 @@ app.whenReady().then(() => {
           }
         },
         {
+          label: 'Settings',
+          accelerator: 'CmdOrCtrl+,',
+          click: () => {
+            const focusedWindow = BrowserWindow.getFocusedWindow();
+            if (focusedWindow) {
+              focusedWindow.webContents.send('new-tab', 'settings.html');
+            }
+          }
+        },
+        {
+          label: 'New Private Window',
+          accelerator: 'CmdOrCtrl+Shift+N',
+          click: () => {
+            createWindow({ private: true });
+          }
+        },
+        {
+          type: 'separator'
+        },
+        {
+          label: 'Passwords',
+          enabled: false
+        },
+        {
+          label: 'Autofill',
+          enabled: false
+        },
+        {
+          label: 'Profiles',
+          enabled: false
+        },
+        {
+          label: 'History',
+          accelerator: 'CmdOrCtrl+H',
+          click: () => {
+            const focusedWindow = BrowserWindow.getFocusedWindow();
+            if (focusedWindow) {
+              focusedWindow.webContents.send('new-tab', 'history.html');
+            }
+          }
+        },
+        {
           label: 'New Window',
           accelerator: 'CmdOrCtrl+N',
           click: () => {
@@ -94,30 +146,54 @@ app.whenReady().then(() => {
 });
 
 ipcMain.on('navigate', (event, { tabId, url }) => {
+  const senderWindow = BrowserWindow.fromWebContents(event.sender);
   let view = views[tabId];
   if (!view) {
-    view = new BrowserView();
+    view = new BrowserView({ webPreferences: { session: senderWindow.webContents.session } });
     views[tabId] = view;
-    const senderWindow = BrowserWindow.fromWebContents(event.sender);
     senderWindow.addBrowserView(view);
 
     view.webContents.on('did-navigate', (event, url) => {
       senderWindow.webContents.send('update-url', { tabId, url });
     });
 
-    view.webContents.on('did-finish-load', () => {
+    view.webContents.on('did-finish-load', async () => {
       const url = view.webContents.getURL();
       const isSecure = url.startsWith('https://');
       const canGoBack = view.webContents.canGoBack();
       const canGoForward = view.webContents.canGoForward();
       senderWindow.webContents.send('update-navigation-state', { tabId, canGoBack, canGoForward });
       senderWindow.webContents.send('update-security-state', { tabId, isSecure });
+
+      if (!senderWindow.isPrivate) {
+        const history = await getHistory();
+        history.push({ url, title: view.webContents.getTitle(), date: Date.now() });
+        await saveHistory(history);
+      }
+    });
+
+    view.webContents.on('page-title-updated', (event, title) => {
+      senderWindow.webContents.send('update-tab-title', { tabId, title });
     });
   }
 
   const [width, height] = BrowserWindow.fromWebContents(event.sender).getContentSize();
   view.setBounds({ x: 0, y: BROWSER_VIEW_Y_OFFSET, width, height: height - BROWSER_VIEW_Y_OFFSET });
-  view.webContents.loadURL(url);
+
+  if (url.endsWith('.html')) {
+    view.webContents.loadFile(url);
+  } else {
+    try {
+      new URL(url);
+      view.webContents.loadURL(url);
+    } catch (err) {
+      if (url.includes('.')) {
+        view.webContents.loadURL(`https://${url}`);
+      } else {
+        view.webContents.loadURL(`${searchEngine}${url}`);
+      }
+    }
+  }
 });
 
 ipcMain.on('switch-tab', (event, tabId) => {
@@ -143,7 +219,7 @@ ipcMain.on('detach-tab', (event, tabId) => {
   if (view) {
     const senderWindow = BrowserWindow.fromWebContents(event.sender);
     senderWindow.removeBrowserView(view);
-    createWindow(view);
+    createWindow({ viewToAttach: view });
   }
 });
 
@@ -187,6 +263,63 @@ ipcMain.on('zoom-reset', (event, tabId) => {
   if (view) {
     view.webContents.setZoomFactor(1);
   }
+});
+
+ipcMain.handle('get-bookmarks', async () => {
+  return await getBookmarks();
+});
+
+ipcMain.on('add-bookmark', async (event, tabId) => {
+  const view = views[tabId];
+  if (view) {
+    const bookmarks = await getBookmarks();
+    bookmarks.push({ url: view.webContents.getURL(), title: view.webContents.getTitle() });
+    await saveBookmarks(bookmarks);
+    for (const win of windows) {
+      win.webContents.send('bookmarks-updated');
+    }
+  }
+});
+
+ipcMain.on('remove-bookmark', async (event, url) => {
+  let bookmarks = await getBookmarks();
+  bookmarks = bookmarks.filter(b => b.url !== url);
+  await saveBookmarks(bookmarks);
+  for (const win of windows) {
+    win.webContents.send('bookmarks-updated');
+  }
+});
+
+ipcMain.handle('get-history', async () => {
+  return await getHistory();
+});
+
+ipcMain.on('clear-cookies', (event, url) => {
+  const { session } = require('electron');
+  session.defaultSession.cookies.remove(url, () => {});
+});
+
+ipcMain.on('open-site-settings', (event, url) => {
+  const win = new BrowserWindow({
+    width: 400,
+    height: 200,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  });
+  win.loadFile('site-settings.html', { query: { url } });
+});
+
+let searchEngine = 'https://www.google.com/search?q=';
+
+ipcMain.handle('get-search-engine', () => {
+  return searchEngine;
+});
+
+ipcMain.on('set-search-engine', (event, newSearchEngine) => {
+  searchEngine = newSearchEngine;
 });
 
 app.on('window-all-closed', () => {
